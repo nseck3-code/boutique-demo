@@ -1,11 +1,12 @@
 """Tests for the shop module."""
 import sys
 import os
+import datetime
 import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from shop import Product, Cart, Coupon, CouponStore, calculate_total
+from shop import Product, Cart, Coupon, CouponStore, Order, calculate_total
 
 
 # ---------------------------------------------------------------------------
@@ -216,6 +217,116 @@ class TestCartDisplay:
         out = capsys.readouterr().out
         assert "HALF" in out
         assert "50.00" in out
+
+
+# ---------------------------------------------------------------------------
+# Cart — checkout / Order
+# ---------------------------------------------------------------------------
+
+class TestCheckout:
+    def setup_method(self):
+        self.shirt = Product("T-shirt", 20.00, stock=5)
+        self.jeans = Product("Jeans", 50.00, stock=3)
+        self.cart = Cart()
+
+    def test_checkout_returns_order(self):
+        self.cart.add(self.shirt)
+        order = self.cart.checkout()
+        assert isinstance(order, Order)
+
+    def test_checkout_captures_total(self):
+        self.cart.add(self.shirt, 2)
+        self.cart.add(self.jeans)
+        order = self.cart.checkout()
+        assert order.total == 90.00
+
+    def test_checkout_captures_items_snapshot(self):
+        self.cart.add(self.shirt, 2)
+        order = self.cart.checkout()
+        assert order.items == {self.shirt: 2}
+        assert order.item_count() == 2
+
+    def test_checkout_applies_coupon_to_total(self):
+        self.cart.add(self.shirt)            # 20.00
+        self.cart.apply_coupon(Coupon("SAVE10", 10))
+        order = self.cart.checkout()
+        assert order.total == 18.00
+        assert order.coupon.code == "SAVE10"
+
+    def test_checkout_applies_extra_discount(self):
+        self.cart.add(self.shirt)            # 20.00
+        order = self.cart.checkout(discount=25)
+        assert order.total == 15.00
+
+    def test_checkout_empties_cart(self):
+        self.cart.add(self.shirt)
+        self.cart.checkout()
+        assert self.cart.is_empty()
+        assert self.cart.active_coupon is None
+
+    def test_checkout_empty_cart_raises(self):
+        with pytest.raises(ValueError, match="empty cart"):
+            self.cart.checkout()
+
+    def test_snapshot_is_independent_of_later_cart_changes(self):
+        """The order must not change if the cart is reused afterwards."""
+        self.cart.add(self.shirt, 2)
+        order = self.cart.checkout()
+        self.cart.add(self.jeans)            # mutate cart after checkout
+        assert order.items == {self.shirt: 2}
+        assert order.total == 40.00
+
+
+class TestOrder:
+    def setup_method(self):
+        self.shirt = Product("T-shirt", 20.00, stock=5)
+        self.cart = Cart()
+        self.cart.add(self.shirt, 2)
+
+    def test_order_has_unique_id(self):
+        o1 = Cart()
+        o1.add(self.shirt)
+        order1 = o1.checkout()
+        o2 = Cart()
+        o2.add(self.shirt)
+        order2 = o2.checkout()
+        assert order1.order_id != order2.order_id
+
+    def test_order_id_is_nonempty_string(self):
+        order = self.cart.checkout()
+        assert isinstance(order.order_id, str)
+        assert len(order.order_id) > 0
+
+    def test_order_has_timestamp(self):
+        order = self.cart.checkout()
+        assert isinstance(order.created_at, datetime.datetime)
+
+    def test_order_is_immutable(self):
+        """Order is frozen; attributes cannot be reassigned."""
+        order = self.cart.checkout()
+        with pytest.raises(Exception):
+            order.total = 0.0
+
+    def test_item_count(self):
+        order = self.cart.checkout()
+        assert order.item_count() == 2
+
+    def test_receipt_contains_key_info(self):
+        order = self.cart.checkout()
+        receipt = order.receipt()
+        assert "ORDER RECEIPT" in receipt
+        assert order.order_id in receipt
+        assert "T-shirt" in receipt
+        assert "40.00" in receipt
+
+    def test_receipt_shows_coupon(self):
+        cart = Cart()
+        cart.add(Product("Hat", 100.00, stock=3))
+        cart.apply_coupon(Coupon("HALF", 50))
+        order = cart.checkout()
+        receipt = order.receipt()
+        assert "HALF" in receipt
+        assert "50.00" in receipt
 
 
 # ---------------------------------------------------------------------------
