@@ -240,3 +240,14 @@ class TestCalculateTotal:
     def test_over_100_discount_raises(self):
         with pytest.raises(ValueError, match="Discount must be between 0 and 100"):
             calculate_total([100], discount=101)
+
+    def test_result_rounded_to_cents(self):
+        """A discount that yields a fractional cent is rounded to 2 dp,
+        matching Cart.total()."""
+        # 39.98 * 0.9 = 35.982 -> must round to 35.98
+        assert calculate_total([19.99, 19.99], discount=10) == 35.98
+
+    def test_no_floating_point_artifacts(self):
+        """Summing floats must not leak binary representation noise
+        (e.g. 0.1 + 0.2 == 0.30000000000000004)."""
+        assert calculate_total([0.1, 0.2]) == 0.30

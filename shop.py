@@ -178,12 +178,16 @@ class Cart:
 def calculate_total(prices, discount=0):
     """Calculate total price after applying a discount percentage.
 
+    The result is rounded to 2 decimal places so it represents a valid
+    currency amount, consistent with ``Cart.total``. This avoids returning
+    binary floating-point artifacts such as ``0.30000000000000004``.
+
     Raises ValueError if discount is not between 0 and 100.
     """
     if not (0 <= discount <= 100):
         raise ValueError(f"Discount must be between 0 and 100, got {discount}")
     subtotal = sum(prices)
-    return subtotal * (1 - discount / 100)
+    return round(subtotal * (1 - discount / 100), 2)
 
 
 def display_cart(items):
