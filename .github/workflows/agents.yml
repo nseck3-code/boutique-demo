@@ -1,0 +1,57 @@
+name: Autonomous Agents
+
+on:
+  # Run the review agent every Monday at 9:00 AM UTC
+  schedule:
+    - cron: "0 9 * * 1"
+
+  # Allow manual trigger from the GitHub Actions UI
+  workflow_dispatch:
+    inputs:
+      agent_type:
+        description: "Which agent to run?"
+        required: true
+        default: "review"
+        type: choice
+        options:
+          - review
+          - feature
+
+jobs:
+  run-agent:
+    name: "${{ github.event.inputs.agent_type || 'review' }} agent"
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: write        # push branches
+      pull-requests: write   # open PRs
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          # Use a PAT or the default GITHUB_TOKEN — both work for PR creation
+          token: ${{ secrets.GITHUB_TOKEN }}
+          fetch-depth: 0    # full history so the agent can branch from master
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install anthropic pytest
+
+      - name: Configure Git identity
+        run: |
+          git config --global user.email "agent@boutique-demo.bot"
+          git config --global user.name "Boutique Agent"
+
+      - name: Run agent
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          AGENT_TYPE="${{ github.event.inputs.agent_type || 'review' }}"
+          echo "Starting agent type: $AGENT_TYPE"
+          python agents/agent.py "$AGENT_TYPE"
