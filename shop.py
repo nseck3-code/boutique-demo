@@ -1,6 +1,8 @@
 """Simple boutique shop module."""
 
-from dataclasses import dataclass
+import uuid
+from dataclasses import dataclass, field
+from datetime import datetime
 
 
 # ---------------------------------------------------------------------------
@@ -149,6 +151,30 @@ class Cart:
         subtotal = sum(p.price * qty for p, qty in self._items.items())
         return round(subtotal * (1 - combined / 100), 2)
 
+    # --- checkout ----------------------------------------------------------
+
+    def checkout(self, discount: float = 0) -> "Order":
+        """Finalize the cart into an immutable :class:`Order`.
+
+        Captures a snapshot of the current items, the applied coupon, and the
+        final total (including *discount* plus any active coupon). The cart is
+        emptied afterwards so it cannot be checked out twice.
+
+        Raises ValueError if the cart is empty.
+        """
+        if self.is_empty():
+            raise ValueError("Cannot checkout an empty cart")
+        total = self.total(discount)
+        order = Order(
+            items=dict(self._items),
+            coupon=self._coupon,
+            total=total,
+        )
+        # Empty the cart so the same items aren't ordered twice.
+        self._items = {}
+        self._coupon = None
+        return order
+
     # --- display -----------------------------------------------------------
 
     def display(self, discount: float = 0):
@@ -169,6 +195,52 @@ class Cart:
             else:
                 print(f"  TOTAL: ${self.total():.2f}")
         print("====================")
+
+
+# ---------------------------------------------------------------------------
+# Order
+# ---------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class Order:
+    """An immutable snapshot of a Cart taken at checkout.
+
+    An ``Order`` records exactly what was purchased, the coupon (if any) that
+    was applied, and the final total. Each order gets a unique ``order_id`` and
+    a ``created_at`` timestamp generated automatically at creation time.
+
+    Instances are normally produced by :meth:`Cart.checkout` rather than built
+    directly.
+    """
+
+    items: dict[Product, int]
+    total: float
+    coupon: Coupon | None = None
+    order_id: str = field(default_factory=lambda: uuid.uuid4().hex[:8].upper())
+    created_at: datetime = field(default_factory=datetime.now)
+
+    def item_count(self) -> int:
+        """Return the total number of individual items in the order."""
+        return sum(self.items.values())
+
+    def receipt(self) -> str:
+        """Return a human-readable, multi-line receipt for the order."""
+        lines = [
+            "=== ORDER RECEIPT ===",
+            f"Order ID: {self.order_id}",
+            f"Date: {self.created_at:%Y-%m-%d %H:%M:%S}",
+            "---------------------",
+        ]
+        for product, qty in self.items.items():
+            lines.append(f"  {product.name} x{qty}: ${product.price * qty:.2f}")
+        if self.coupon:
+            lines.append(
+                f"  Coupon '{self.coupon.code}': -{self.coupon.discount_pct}%"
+            )
+        lines.append("---------------------")
+        lines.append(f"TOTAL: ${self.total:.2f}")
+        lines.append("=====================")
+        return "\n".join(lines)
 
 
 # ---------------------------------------------------------------------------
@@ -215,3 +287,6 @@ if __name__ == "__main__":
     cart.add(sneakers)
     cart.apply_coupon(store.get("SUMMER10"))
     cart.display()
+
+    order = cart.checkout()
+    print(order.receipt())
