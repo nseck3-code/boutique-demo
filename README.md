@@ -2,7 +2,7 @@
 
 A simple Python demo project for a small online shop.
 
-## Feautres
+## Features
 
 - List products
 - Calculate total price with discount
@@ -20,7 +20,7 @@ pip install -r requirements.txt
 python shop.py
 ```
 
-## Runing Tests
+## Running Tests
 
 ```bash
 python -m pytest tests/
