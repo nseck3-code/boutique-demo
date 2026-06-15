@@ -6,7 +6,9 @@ import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from shop import Product, Cart, Coupon, CouponStore, Order, calculate_total
+from shop import (
+    Product, Cart, Coupon, CouponStore, Order, calculate_total, display_cart
+)
 
 
 # ---------------------------------------------------------------------------
@@ -362,3 +364,34 @@ class TestCalculateTotal:
         """Summing floats must not leak binary representation noise
         (e.g. 0.1 + 0.2 == 0.30000000000000004)."""
         assert calculate_total([0.1, 0.2]) == 0.30
+
+
+# ---------------------------------------------------------------------------
+# Legacy display_cart — previously untested
+# ---------------------------------------------------------------------------
+
+class TestDisplayCart:
+    def test_lists_each_item_with_price(self, capsys):
+        display_cart({"T-shirt": 19.99, "Jeans": 49.99})
+        out = capsys.readouterr().out
+        assert "T-shirt" in out
+        assert "19.99" in out
+        assert "Jeans" in out
+        assert "49.99" in out
+
+    def test_shows_total_of_all_items(self, capsys):
+        display_cart({"T-shirt": 19.99, "Jeans": 49.99})
+        out = capsys.readouterr().out
+        # 19.99 + 49.99 = 69.98
+        assert "TOTAL: $69.98" in out
+
+    def test_empty_cart_shows_zero_total(self, capsys):
+        display_cart({})
+        out = capsys.readouterr().out
+        assert "TOTAL: $0.00" in out
+
+    def test_has_header_and_footer(self, capsys):
+        display_cart({"Hat": 15.0})
+        out = capsys.readouterr().out
+        assert "=== Shopping Cart ===" in out
+        assert "====================" in out
