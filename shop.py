@@ -141,8 +141,15 @@ class Cart:
         """Calculate the total price after applying a discount percentage.
 
         If a coupon is applied, its discount is added on top of *discount*.
-        Raises ValueError if the combined discount is not between 0 and 100.
+
+        Raises ValueError if *discount* itself is negative (a discount cannot
+        increase the price) or if the combined discount is not between 0 and
+        100. Validating *discount* on its own keeps the behaviour consistent
+        with :func:`calculate_total`; otherwise a negative *discount* could be
+        silently masked by an active coupon.
         """
+        if discount < 0:
+            raise ValueError(f"Discount cannot be negative, got {discount}")
         combined = discount + (self._coupon.discount_pct if self._coupon else 0)
         if not (0 <= combined <= 100):
             raise ValueError(
