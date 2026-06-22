@@ -189,6 +189,20 @@ class TestCartCoupon:
         with pytest.raises(ValueError, match="Combined discount"):
             self.cart.total(discount=20)
 
+    def test_negative_discount_raises(self):
+        """A negative *discount* must be rejected, consistent with
+        calculate_total(). A discount can never increase the price."""
+        with pytest.raises(ValueError, match="Discount cannot be negative"):
+            self.cart.total(discount=-5)
+
+    def test_negative_discount_not_masked_by_coupon(self):
+        """A negative *discount* must still raise even when an active coupon
+        would otherwise keep the combined discount within the valid 0-100
+        range (previously it was silently accepted)."""
+        self.cart.apply_coupon(self.coupon20)   # 20%
+        with pytest.raises(ValueError, match="Discount cannot be negative"):
+            self.cart.total(discount=-10)
+
 
 # ---------------------------------------------------------------------------
 # Cart — display (smoke test: no crash, correct output)
