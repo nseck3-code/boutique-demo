@@ -218,6 +218,16 @@ class TestCartDisplay:
         assert "HALF" in out
         assert "50.00" in out
 
+    def test_display_with_extra_discount_only(self, capsys):
+        """display(discount=...) without a coupon must show the extra
+        discount line and the discounted total."""
+        cart = Cart()
+        cart.add(Product("Hat", 100.00, stock=3))
+        cart.display(discount=20)
+        out = capsys.readouterr().out
+        assert "Extra discount: -20%" in out
+        assert "80.00" in out
+
 
 # ---------------------------------------------------------------------------
 # Cart — checkout / Order
